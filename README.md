@@ -280,6 +280,36 @@ docker run --rm --network myblog-test -v "$PWD":/w -w /w \
 docker rm -f myblog-test-pg && docker network rm myblog-test
 ```
 
+## 本番環境の構成
+
+AWS 上に自分で構築した Kubernetes（EC2 + kubeadm）で動かしています。
+
+```
+[ブラウザ]
+    │ HTTPS
+    ▼
+[Cloudflare]
+    │ Cloudflare Tunnel（クラスタ側から接続する）
+    ▼
+[Kubernetes / AWS の非公開サブネット]
+    NGINX Ingress ─┬─ frontend（React）
+                   └─ backend（このリポジトリ） ─┬─ PostgreSQL
+                                                 ├─ dispatch（X 連携）
+                                                 └─ S3（画像）
+```
+
+| 分野 | 内容 |
+|---|---|
+| IaC | Terraform で AWS を管理 |
+| 外部公開 | Cloudflare Tunnel。サーバーは非公開サブネットに置き、インターネットから直接接続する入口を持たない |
+| 外向きの通信 | AWS が推奨する NAT Gateway を利用 |
+| 管理者の接続 | AWS Systems Manager（Session Manager）。踏み台サーバーは置かない |
+| デプロイ | Drone CI でイメージをビルドして ECR に登録し、Keel がクラスタへ反映 |
+| 監視 | Prometheus と Grafana |
+| バックアップ | PostgreSQL を毎日 S3 に保存 |
+
+インフラの定義と CD は、[go-lilaregard-ops](https://github.com/terumitt-dev/go-lilaregard-ops)（非公開リポジトリ）で管理しています。
+
 ## デプロイ
 
 ### Docker（マルチステージビルド）
@@ -372,4 +402,4 @@ PostgreSQL + Rails が起動し、`http://localhost:3000` でアクセスでき�
 
 - [myblog-frontend](https://github.com/terumitt-dev/myblog-frontend) — React フロントエンド
 - [myblog-dispatch](https://github.com/terumitt-dev/myblog-dispatch) — X 連携サービス（Go）
-- [go-lilaregard-ops](https://github.com/terumitt-dev/go-lilaregard-ops) — インフラ・K8s マニフェスト・CD
+- [go-lilaregard-ops](https://github.com/terumitt-dev/go-lilaregard-ops) — インフラ・K8s マニフェスト・CD（非公開）
